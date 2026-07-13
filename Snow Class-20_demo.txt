@@ -1,0 +1,93 @@
+                             Snowflake Training 
+							       Class-20
+							---------------------
+							Power bi integration 
+							Git & Github 
+							
+							
+							
+							https://www.microsoft.com/en-us/download/details.aspx?id=58494
+							
+							
+git -- it is a software to use to pull/push the code into repos 
+        (version control tool)
+
+
+github -- Cloud platform where we are going to maintain our code 
+
+       bitbucket 
+       gitlabs
+       azurerepos 
+	   
+
+
+Create github account 
+install git 
+
+https://git-scm.com/install/windows
+all assignments (Code) 
+	   
+	   
+	https://github.com/vitschool92/vitech-snow-dbt-23.git
+	
+echo "# vitech-snow-dbt-23" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/vitschool92/vitech-snow-dbt-23.git
+git push -u origin main
+
+	   
+	   
+vscode 
+
+
+
+github desktop 
+
+
+   
+	   
+create a repo from github
+
+
+
+got to d:  right click select git bash 
+
+git clone https://github.com/vitschool92/vitech-snow-dbt-23.git
+
+git clone <url>  -b <branch>  
+
+goto vs code and open ur project add/remove files 
+
+file-1.sql
+files2.sql 
+
+
+
+goto d drive ----select work space and right click and select git bash 
+
+git status 
+
+git add .
+
+git commit -m "new changes "
+
+git push -u origin  main         (git push -u origin  <branch name>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

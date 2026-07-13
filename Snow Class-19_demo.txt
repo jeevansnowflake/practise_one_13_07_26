@@ -1,0 +1,346 @@
+                             Snowflake Training 
+							       Class-19
+							---------------------
+							Streams 
+							Tasks
+							SCD Types 
+							
+							https://youtu.be/kkInIyJBoL4
+							
+Tasks : 
+
+automated Scheduler to run your sqls --
+
+6 am 
+7 pm 7:30 
+
+TWS , Ctlr + M , airflow , dbtcloud 
+
+employee table -- 
+ eid name status      timestamp
+ 101 jeevan  inactive
+ 102 siva     inactive 
+ 103 raghu     active 
+ 
+ 
+ 1000
+ 
+ 5000 
+ 
+ 100 resign 
+ 
+ delete from employee where status = 'inactive' 
+ 
+ 
+ order table 
+ 
+ s3 location -- 2 mins into my table 
+ 
+ Copy into table from @stage 
+ pattern = 'orders'
+ force= true 
+ 
+ 
+ 
+ create source table / target table
+create stream on top of source table
+create merge logic and insert/update into target 
+implement task on top of merge 
+
+incremetnal load /delta load 
+
+
+SCD Types --
+
+Slowly changing dymenstions
+
+type-1  -- over write the existing data 
+type-2  -- it will have all the full history 
+type-3  -- limited history it will store 
+
+
+emp:
+2	Priya Patel	 active	Blr	2026-07-07 20:23:25.445
+1	Rahul Sharma	Active	Mumbai	2026-07-07 20:23:24.688
+
+
+
+empFinal: 
+
+2	Priya Patel	active	Blr	2026-07-07 20:23:25.445
+1	Rahul Sharma	Active	Mumbai	2026-07-07 20:23:24.688
+
+
+----------------type 2 ----
+
+emp:
+2	Priya Patel	 inactive	Hyd 	2026-07-07 20:23:25.445
+1	Rahul Sharma	Active	Mumbai	2026-07-07 20:23:24.688
+
+
+
+empFinal: 
+
+2	Priya Patel  	active	Blr	2026-07-07 20:23:25.445       N
+1	Rahul Sharma	Active	Mumbai	2026-07-07 20:23:24.688   y 
+2	Priya Patel	   active	Hyd 	2026-07-07 25:23:25.445   N
+2	Priya Patel	 inactive	Hyd 	2026-07-07 20:23:25.445   y 
+
+
+
+type -- limited history 
+
+emp:
+2	Priya Patel	 active	chennai 	2026-07-07 20:23:25.445
+1	Rahul Sharma	Active	Mumbai	2026-07-07 20:23:24.688
+
+
+
+empfinal:
+2	Priya Patel	 active inactive	Hyd      chenani 	2026-07-07 20:23:25.445
+1	Rahul Sharma	Active	Mumbai	           2026-07-07 20:23:24.688
+
+---------------Notes--------------------
+
+Explain Streams:
+
+In Snowflake, a Stream is a powerful object that allows you to track changes (inserts, updates, deletes) made to a table over time. It’s commonly used in incremental data processing, ETL pipelines, and Slowly Changing Dimension (SCD) implementations
+
+A Stream acts like a change data capture (CDC) mechanism.
+•  Tracks DML changes: INSERT, UPDATE, DELETE. 
+•  Does not store data, only change metadata. 
+•  Reset after read: Once you query a stream, its change tracking resets. 
+•  Can be used with Tasks for automation
+A Stream object records the delta of change data capture (CDC) information
+CREATE OR REPLACE STREAM STREAM_NAME ON TABLE TABLE_NAME;
+
+
+This stream will record all the changes occurring to the table over time.
+How does Streams track the changes occurring in the table?
+Every stream contains 2 fields. Based on the values of these 2 fields, we can identify whether the record is an Insert record, an Update record or a Delete record.
+METADATA$ACTION – Insert/Delete
+METADATA$ISUPDATE – True/False
+METADATA$ACTION=INSERT and METADATA$ISUPDATE=FALSE    =>  Insert Record
+METADATA$ACTION=DELETE and METADATA$ISUPDATE= FALSE  => Delete Record
+METADATA$ACTION= INSERT and METADATA$ISUPDATE= TRUE =>  Update Record
+Note: A Streams records Update operation as a set of Delete(delete old record) and Insert(insert updated record).
+Types of streams
+There are 3 types of streams available.
+1. Standard Streams: 
+Supported for streams on tables, directory tables (external stages), or views. 
+A standard stream tracks all DML changes to the source object,including inserts, updates, and deletes.
+2. Append-Only Streams: 
+Supported for streams on tables, directory tables, or views. 
+An append-only stream tracks row inserts only. Update and delete operations are not recorded.
+3. Insert-Only Streams: 
+Supported for streams on external tables only. 
+An insert-only stream tracks row inserts only; they do not record delete operations.
+-----------------------------------
+
+TASKS:
+
+A Snowflake Task is an automated scheduled job that runs SQL statements or stored procedures at defined intervals or based on dependencies.
+ It helps to automate data pipelines and ETL workflows
+•	We have to provide the Virtual Warehouse to execute the SQL statement.
+•	 We can also use Cron scheduling in Tasks.
+
+
+
+CREATE OR REPLACE TASK task_name
+WAREHOUSE = my_warehouse
+SCHEDULE = '5 MINUTE'
+AS
+  Delete from customer where status = ‘inactive’
+Schedule using cron expression (runs daily at 7:30 AM UTC):
+
+
+CREATE OR REPLACE TASK task_name
+WAREHOUSE = my_warehouse
+SCHEDULE = 'USING CRON 30 7 * * * UTC'
+AS
+-- SQL or procedure call
+
+
+
+
+-----------------
+
+
+-- Streams and Tasks demo: schema, employee table, and scheduled cleanup task
+-- Co-authored with CoCo
+
+
+
+
+CREATE OR REPLACE TABLE VITECH_DEV.BRONZE.EMPLOYEE (
+    EID INT,
+    NAME VARCHAR(100),
+    STATUS VARCHAR(50),
+    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP()
+);
+
+INSERT INTO EMPLOYEE (EID, NAME, STATUS) VALUES (11, ' Sharma', 'InActive');
+INSERT INTO EMPLOYEE (EID, NAME, STATUS) VALUES (12, 'Priya Patel', 'InActive');
+INSERT INTO EMPLOYEE (EID, NAME, STATUS) VALUES (13, 'Amit Kumar', 'Inactive');
+INSERT INTO EMPLOYEE (EID, NAME, STATUS) VALUES (4, 'Sneha Reddy', 'Active');
+INSERT INTO EMPLOYEE (EID, NAME, STATUS) VALUES (5, 'Vikram Singh', 'On Leave');
+
+
+
+select * from VITECH_DEV.BRONZE.EMPLOYEE;
+
+
+
+
+CREATE OR REPLACE TASK CLEANUP_INACTIVE_EMPLOYEES
+  WAREHOUSE = COMPUTE_WH
+  SCHEDULE = '2 MINUTE'      ---- SCHEDULE =( USING CRON */2 * * * * UTC)
+AS
+  DELETE FROM VITECH_DEV.BRONZE.EMPLOYEE
+  WHERE UPPER(STATUS) = 'INACTIVE';
+
+
+  show tasks ;
+
+ALTER TASK CLEANUP_INACTIVE_EMPLOYEES RESUME;
+
+
+ALTER TASK CLEANUP_INACTIVE_EMPLOYEES RESUME;
+
+
+---------------------------------
+
+CREATE OR REPLACE STAGE OMS_DEV.PUBLIC.ORDERS_STAGE
+  URL = 's3://bucketsnowflakes3/';
+
+LIST @OMS_DEV.PUBLIC.ORDERS_STAGE 
+
+
+
+
+CREATE OR REPLACE TABLE VITECH_DEV.Bronze.ORDERS_V1 (
+  ORDER_ID STRING,
+  AMOUNT STRING,
+  PROFIT STRING,
+  QUANTITY STRING,
+  CATEGORY STRING,
+  SUB_CATEGORY STRING
+);
+
+
+
+SELECT COUNT(*) AS TOTAL_RECORDS FROM VITECH_DEV.Bronze.ORDERS_V1;
+
+
+
+CREATE OR REPLACE TASK load_data_task
+  WAREHOUSE = COMPUTE_WH
+  SCHEDULE ='USING CRON */2 * * * * UTC'  
+AS 
+COPY INTO VITECH_DEV.Bronze.ORDERS_V1
+FROM @OMS_DEV.PUBLIC.ORDERS_STAGE
+PATTERN = '.*OrderDetails.*'
+FILE_FORMAT = (TYPE = CSV, SKIP_HEADER = 1, FIELD_DELIMITER = ',')
+FORCE=TRUE ;
+
+SELECT * FROM VITECH_DEV.Bronze.ORDERS_V1;
+
+show tasks ;
+
+alter task load_data_task  resume ;
+
+
+
+CREATE OR REPLACE STREAM orders_STREAM ON TABLE VITECH_DEV.Bronze.ORDERS_V1;
+
+
+
+select * from orders_STREAM;
+
+-----------------------------------------------
+
+
+
+CREATE OR REPLACE TABLE VITECH_DEV.BRONZE.EMP (
+    EID INT,
+    NAME VARCHAR(100),
+    STATUS VARCHAR(50),
+    city string ,
+    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP()
+);
+
+
+CREATE SCHEMA  VITECH_DEV.SILVER;
+
+CREATE SCHEMA  VITECH_DEV.GOLD;
+
+CREATE OR REPLACE TABLE VITECH_DEV.BRONZE.EMP (
+    EID INT,
+    NAME VARCHAR(100),
+    STATUS VARCHAR(50),
+    CITY STRING,
+    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP()
+);
+
+INSERT INTO VITECH_DEV.BRONZE.EMP (EID, NAME, STATUS, CITY) VALUES (1, 'Rahul Sharma', 'Active', 'Mumbai');
+INSERT INTO VITECH_DEV.BRONZE.EMP (EID, NAME, STATUS, CITY) VALUES (2, 'Priya Patel', 'Inactive', 'Delhi');
+INSERT INTO VITECH_DEV.BRONZE.EMP (EID, NAME, STATUS, CITY) VALUES (3, 'Amit Kumar', 'Active', 'Bangalore');
+INSERT INTO VITECH_DEV.BRONZE.EMP (EID, NAME, STATUS, CITY) VALUES (4, 'Sneha Reddy', 'On Leave', 'Hyderabad');
+INSERT INTO VITECH_DEV.BRONZE.EMP (EID, NAME, STATUS, CITY) VALUES (5, 'Vikram Singh', 'Active', 'Pune');
+
+
+CREATE OR REPLACE STREAM EMP_STREAM ON TABLE VITECH_DEV.BRONZE.EMP;
+
+
+
+select * from EMP_STREAM ;
+
+select * from VITECH_DEV.BRONZE.EMP;
+
+
+select * from VITECH_DEV.silver.EMP_final ;
+
+
+
+select * from VITECH_DEV.silver.EMP_final ;
+
+
+select * from VITECH_DEV.bronze.EMP;
+
+
+---merge logic 
+
+CREATE OR REPLACE TASK EMP_MERGE_TASK
+  WAREHOUSE = COMPUTE_WH
+  SCHEDULE = '1 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('EMP_STREAM')
+AS
+  MERGE INTO VITECH_DEV.SILVER.EMP_FINAL AS TGT
+  USING (
+    SELECT EID, NAME, STATUS, CITY, CREATED_AT
+    FROM EMP_STREAM
+    WHERE METADATA$ACTION = 'INSERT'
+  ) AS SRC
+  ON TGT.EID = SRC.EID
+  WHEN MATCHED THEN
+    UPDATE SET
+      TGT.NAME = SRC.NAME,
+      TGT.STATUS = SRC.STATUS,
+      TGT.CITY = SRC.CITY,
+      TGT.CREATED_AT = SRC.CREATED_AT
+  WHEN NOT MATCHED THEN
+    INSERT (EID, NAME, STATUS, CITY, CREATED_AT)
+    VALUES (SRC.EID, SRC.NAME, SRC.STATUS, SRC.CITY, SRC.CREATED_AT);
+
+
+    
+
+ALTER TASK EMP_MERGE_TASK RESUME;
+
+
+
+
+CREATE OR REPLACE TABLE VITECH_DEV.silver.EMP_final (
+    EID INT,
+    NAME VARCHAR(100),
+    STA
